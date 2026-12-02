@@ -1,39 +1,52 @@
-# API integration status and proposed contracts
+# API integration
 
-## Current status
+The React app calls `VITE_API_BASE_URL` (default `http://localhost:5000/api`) with credentialed Axios requests. Authentication uses the server's HttpOnly `skillset_token` cookie. Set `VITE_FORCE_DEMO=true` only to deliberately run the clearly labelled offline demo adapter; the checked-in local client environment now uses the live API.
 
-No backend source or API route documentation was present in the inspected workspace. Therefore **there are no confirmed existing endpoints** in this frontend deliverable. All route paths below are proposed service-adapter paths and require agreement with the relevant backend owner before use.
+## Implemented contracts
 
-Set `VITE_API_BASE_URL` to the backend API root. The Axios instance includes cookies (`withCredentials`) and normalizes request failures. Never put API secrets in frontend environment variables. Production cookie and CSRF behavior must be agreed with the identity service.
+All learner endpoints require authentication. Admin-only routes are marked and are authorized by the backend, not just the React route guard.
 
-`VITE_AUTH_REQUIRED=true` enables the session-backed frontend route guard. The default `false` keeps the demonstration workspace accessible without a backend session. This guard is only a navigation convenience; the backend must independently authorize every protected operation and record.
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/auth/login` | Email/password login; returns `{ user }` and sets the HttpOnly cookie |
+| POST | `/auth/register` | Creates a learner only |
+| GET | `/auth/me` | Current profile from authenticated cookie |
+| POST | `/auth/logout` | Invalidates the current session version and clears the cookie |
+| POST | `/auth/forgot-password` | Starts a hashed, expiring password reset flow |
+| POST | `/auth/reset-password` | Applies a password reset token |
+| GET | `/users` | Admin directory |
+| GET, POST | `/users/me/learning-goals` | Current learner goals |
+| PUT | `/users/me/learning-goals/:id` | Update learner goal progress |
+| PUT | `/users/:userId/competencies/:id/score` | Admin score update |
+| GET | `/competencies` | Learner scores and targets |
+| GET | `/competencies/radar` | Five-domain radar values |
+| GET | `/competencies/gaps/priority` | Current priority gaps and pathway matches |
+| GET | `/competencies/history` | Learner competency score history |
+| GET | `/courses`, `/:id` | Catalogue and course detail |
+| PUT | `/courses/:id/progress` | Persist learner course progress |
+| GET | `/learning-pathways`, `/:id` | Personalized pathway sequence |
+| PUT | `/learning-pathways/:id/progress` | Persist learner pathway progress |
+| GET | `/assessments` | Available assessments and latest learner result |
+| GET | `/assessments/:id/questions` | Questions without answer keys |
+| POST | `/assessments/:id/submit` | Server-scored attempt and result |
+| GET | `/assessments/attempts/mine` | Authenticated learner attempt history |
+| POST | `/assessments/quizzes/generate` | Multipart document-based AI quiz draft |
+| POST | `/assessments/quizzes/drafts` | Save an owned quiz draft |
+| POST | `/assessments/quizzes/publish` | Admin publishes a saved quiz as an assessment |
+| POST | `/assistant/messages` | AI response with persisted conversation history |
+| GET | `/assistant/conversations` | Learner's conversation list |
+| GET | `/assistant/conversations/:id` | Restore an owned conversation |
+| GET | `/analytics/learner/kpis`, `/learner/activity`, `/learner/progress` | Learner dashboard aggregates |
+| GET | `/analytics/admin/overview` | Admin-only workforce aggregates |
 
-## Proposed endpoint matrix
+JSON errors use `{ "message": "...", "code": "..." }`. Assessment answer keys and scoring are never accepted from the browser. The AI API key/provider is configured only on the server.
 
-| Frontend adapter | Proposed operation | Status / owner coordination |
-|---|---|---|
-| `authService.js` | `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/register`, `POST /auth/forgot-password` | Proposed; coordinate with authentication owner. Use secure HttpOnly cookies and server-side role assignment. |
-| `competencyService.js` | `GET /competencies`, `GET /skill-gaps`, `GET /competencies/:id/history` | Proposed; competency intelligence owner to confirm fields, filters and authorization. |
-| `courseService.js` | `GET /courses`, `GET /courses/:id`, `GET /learning/recommendations` | Proposed; catalogue/iGOT/NSSTA integration owner to confirm source and enrollment semantics. |
-| `learningPathService.js` | `GET /learning-paths`, `GET /learning-paths/:id`, `PUT /learning/goals` | Proposed; confirm pathway and progress contract. |
-| `quizService.js` | `POST /quizzes/generate` multipart form: `file`, `topic`, `count`, `difficulty`, `questionType`, `language` | **Not confirmed.** Yatharth's assessment engine owner must confirm route, supported file types/limits, auth, response schema, rate limits and error shape. UI accepts PDF, DOCX, PPTX, TXT up to 20 MB as client-side checks only; backend validation is authoritative. |
-| `assessmentService.js` | `GET /assessments`, `GET /assessments/:id`, `POST /assessments/:id/attempts`, `GET /assessment-attempts/:id` | Proposed. Server must own official scoring and result persistence. Current practice flow is demo-only. |
-| `assistantService.js` | `POST /assistant/messages` with `{ message, conversationId? }` | Proposed; assistant service is not confirmed. UI reports unavailable service rather than fabricating an AI response. |
-| `analyticsService.js` | `GET /analytics/learning-progress`, `GET /admin/analytics/overview`, `GET /admin/reports` | Proposed; analytics/DevOps owners to define aggregate-only, permission-aware payloads. |
+## Quiz upload
 
-## Quiz generation response shape to agree
+`POST /assessments/quizzes/generate` accepts `file`, `topic`, `count`, `difficulty`, `questionType`, and `language` as `multipart/form-data`. Supported document types are PDF, DOCX, PPTX, and TXT (maximum 20 MB). Text extraction and AI output validation run server-side. The API returns an error if extraction or AI generation fails; it does not return a fabricated quiz.
 
-The Quiz Studio renders a response containing either a top-level `questions` array or `quiz.questions`. Each question may provide `prompt` or `question`, `options` (or `answers`), an integer `answer` or `correctAnswerIndex`, `explanation`, and `difficulty`. Prefer agreeing a versioned schema and returning stable question IDs, validation errors, request IDs, and explicit rate-limit/timeout responses.
+Both frontend and backend enforce the 20 MB limit; server validation is authoritative.
 
-The frontend does not contain an AI provider key, does not implement AI generation, and does not report a successful generation when the backend fails. Saving a draft currently uses local browser storage and publishing is intentionally unavailable until supported endpoints and permissions are agreed.
+## External catalogue integrations
 
-## Demo-only features and missing integrations
-
-- Dashboard scores, competencies, course recommendations, activity, analytics, and user records are sample values.
-- Assessment practice uses deterministic local scoring and is not an official assessment.
-- Course “start” actions do not enroll a learner with iGOT, NSSTA, or another provider.
-- Profile/settings changes, user activation controls, and report values are demonstrator behavior.
-- Quiz question editing is local to the current page; saved drafts stay in the current browser.
-- No confirmed live backend endpoints or browser/E2E test setup were found in this workspace.
-
-Confirm all contracts and role permissions with the authentication, competency, catalogue/integration, analytics, and assessment-engine owners before representing any operation as live.
+Course records currently are seeded sample/internal catalogue entries. No iGOT Karmayogi or NSSTA API credentials or authorized access were supplied, so this project does not claim live catalogue synchronization or enrolment.

@@ -1,0 +1,1 @@
+Uploaded documents are parsed from memory and are not written to this directory. Keep this directory available for optional local-development storage; never place user uploads or credentials in version control.
