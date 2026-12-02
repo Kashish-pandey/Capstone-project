@@ -1,44 +1,98 @@
-# SkillSet AI — Frontend
+# SkillSet AI — Skill Intelligence & Learning Platform
 
-Responsive React/Vite frontend demonstrator for a competency intelligence and learning platform for India's Official Statistical System. It uses a government-professional visual system and explicitly labels sample data. It is not an official government service.
+AI-enabled competency assessment and personalized learning for officials in India’s Official Statistical System.
 
-## Requirements
+This repository contains the React frontend and a CommonJS Express/MongoDB backend for SkillSet AI.
 
-- Node.js 18 or newer
-- npm
+**Product:** SkillSet AI  
+**Stack:** React, Vite, JavaScript/JSX, Tailwind CSS, React Router, Lucide, Recharts, Axios, React Hook Form, Framer Motion, Vitest
 
-## Run locally
+## Required software
+
+- Node.js 20 or later (tested with Node 24)
+- npm 10 or later
+
+## Frontend installation
 
 ```bash
+cd client
 npm install
-Copy-Item .env.example .env
+```
+
+Copy environment variables:
+
+```bash
+copy .env.example .env
+```
+
+On macOS/Linux use `cp .env.example .env`.
+
+Default:
+
+```
+VITE_API_BASE_URL=http://localhost:5000/api
+VITE_FORCE_DEMO=false
+```
+
+Do **not** put OpenAI keys, JWT secrets, or database passwords in Vite environment variables. Those belong on the server.
+
+## Development server
+
+```bash
+cd client
 npm run dev
 ```
 
-Set `VITE_API_BASE_URL` in `.env` to the backend's public API base URL. The default is `http://localhost:5000/api`. Vite environment variables are public and must never contain private API keys or credentials.
+Open http://localhost:5173
 
-Build and preview:
+The login screen retains explicitly labelled demo access. For live authentication, start the backend and use a registered or seeded account.
+
+## Production build
 
 ```bash
+cd client
 npm run build
 npm run preview
 ```
 
-## Included experience
+## Tests
 
-- Learner dashboard with competency radar, priority gaps, course recommendations, activity and learning journey.
-- Competencies, skill gaps, pathways, course catalogue, assessment practice, quiz authoring, learning assistant and progress views.
-- Administrative dashboard, analytics, course/assessment management, user list and reports views using visibly labelled aggregate demo records.
-- Login, learner registration and password recovery UIs wired to an auth service adapter. No administrator role can be selected during public registration.
-- Local demonstration scoring for sample assessments. It is not an authoritative assessment record.
-- AI Quiz Studio sends uploaded material to the configured backend. It does not substitute fake questions when the service is unavailable.
+```bash
+cd client
+npm test
+```
 
-## Integration boundary
+Watch mode: `npm run test:watch`
 
-Backend routes are not present in this workspace. Service paths in `src/services/` are proposed integration points, not confirmed live endpoints. Coordinate the contracts in [API_INTEGRATION.md](./API_INTEGRATION.md) with the backend owners before connecting a deployment.
+## Demo mode
 
-Authentication uses cookie credentials through Axios (`withCredentials: true`); coordinate CSRF protection and cookie settings with the backend. Frontend navigation is not an authorization boundary. Protect all privileged APIs server-side.
+When `VITE_FORCE_DEMO=true`, service modules skip live HTTP calls and load sample data. The default configuration uses the API.
 
-## Accessibility and responsive layout
+When `VITE_FORCE_DEMO=false`, services call `VITE_API_BASE_URL`; list/catalogue screens retain a labelled demo fallback if requests fail. Authentication, assessment submission, quiz generation, and assistant responses report errors rather than simulating success.
 
-The interface includes labeled controls, visible keyboard focus, escape-close dialogs, reduced-motion handling, and responsive navigation. Charts use responsive containers with accompanying text summaries where relevant.
+## Backend
+
+See [server/README.md](./server/README.md) for Windows PowerShell setup, MongoDB, AI-provider configuration, seeding, and tests. The backend requires a running MongoDB; AI features additionally require Ollama or a configured OpenAI-compatible provider. The frontend and backend must use the same local origin configuration documented there.
+
+For integration contracts and external provider boundaries, see [API_INTEGRATION.md](./API_INTEGRATION.md) and [FRONTEND_MODULE.md](./FRONTEND_MODULE.md).
+
+No live iGOT/NSSTA API access was provided. Seed catalogue data is synthetic and does not claim external synchronization or enrolment.
+
+## Run the application
+
+```powershell
+Set-Location .\server
+npm install
+Copy-Item .env.example .env
+# Configure .env, start MongoDB, and run the development seed as described in server/README.md
+npm run seed
+npm run dev
+```
+
+In another PowerShell terminal:
+
+```powershell
+Set-Location .\client
+npm install
+npm run dev
+```
