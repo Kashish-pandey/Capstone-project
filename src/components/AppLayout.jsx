@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   Activity, BarChart3, BookOpen, BrainCircuit, BriefcaseBusiness, ChevronDown, ClipboardCheck,
   FileBarChart2, GraduationCap, LayoutDashboard, LogOut, Menu, MessageSquareText, Settings,
@@ -63,13 +63,14 @@ function Sidebar({ mobileOpen, close }) {
 }
 
 function Topbar({ onMenu }) {
+  const navigate = useNavigate()
   const [noticeOpen, setNoticeOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
   return <header className="topbar">
     <button className="icon-button mobile-menu" onClick={onMenu} aria-label="Open navigation"><Menu size={21} /></button>
     <div className="topbar-context"><span className="context-dot" /> Official Statistics Learning Portal</div>
     <div className="topbar-actions">
-      <label className="top-search"><Search size={16} /><input aria-label="Search courses and competencies" placeholder="Search anything..." onKeyDown={(e) => { if (e.key === 'Enter' && e.currentTarget.value) window.location.href = `/courses?q=${encodeURIComponent(e.currentTarget.value)}` }} /><kbd>⌘ K</kbd></label>
+      <label className="top-search"><Search size={16} /><input aria-label="Search courses and competencies" placeholder="Search anything..." onKeyDown={(e) => { if (e.key === 'Enter' && e.currentTarget.value) navigate(`/courses?q=${encodeURIComponent(e.currentTarget.value)}`) }} /><kbd>⌘ K</kbd></label>
       <div className="popover-wrap">
         <button className="icon-button notification-button" aria-label="Notifications" aria-expanded={noticeOpen} onClick={() => { setNoticeOpen(!noticeOpen); setProfileOpen(false) }}><Bell size={19} /><span className="notification-dot" /></button>
         {noticeOpen && <div className="popover notification-popover"><strong>Notifications</strong><p className="muted small">You are all caught up.</p><div className="notice-item"><span className="notice-icon"><BookOpen size={16} /></span><span><b>New course recommendation</b><small>Survey Sampling · 2 days ago</small></span></div></div>}
