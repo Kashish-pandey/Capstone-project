@@ -6,6 +6,7 @@ import {
   ShieldCheck, Sparkles, Target, Users, X, Bell, Search, UserRound, ChartNoAxesCombined,
 } from 'lucide-react'
 import { learner } from '../data/demoData'
+import ChatBotWidget from './ChatBotWidget'
 
 const learnerItems = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -91,5 +92,6 @@ export default function AppLayout() {
       <main className="main-content" key={location.pathname}><Outlet /></main>
       <footer className="app-footer"><span>SkillSet AI · Frontend demonstration</span><span>Not an official Government of India service</span></footer>
     </div>
+    <ChatBotWidget />
   </div>
 }

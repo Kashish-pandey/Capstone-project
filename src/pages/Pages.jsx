@@ -12,6 +12,9 @@ import {
 } from 'recharts'
 import { activities, adminDepartmentData, assessmentScoreTrend, competencyDomains, competencies, courseCompletionTrend, courses, demoAssessments, demoUsers, learner, progressMonthly, questions } from '../data/demoData'
 import { Badge, EmptyState, ErrorState, Modal, PageHeader, ProgressBar, SearchInput, StatCard } from '../components/Common'
+import StudyPlanner from '../components/StudyPlanner'
+import FlashcardRevision from '../components/FlashcardRevision'
+import FocusTimer, { getLoggedFocusMinutes } from '../components/FocusTimer'
 import { generateQuiz } from '../services/quizService'
 
 const demoNotice = <div className="demo-notice"><span className="live-dot" /> Demonstration data <span>— sample values only; not an official assessment.</span></div>
@@ -32,6 +35,8 @@ function CourseCard({ course, onView, isAdmin = false }) {
 
 export function Dashboard() {
   const navigate = useNavigate()
+  const [loggedMinutes, setLoggedMinutes] = useState(() => getLoggedFocusMinutes())
+  const totalLearningHours = (42.5 + loggedMinutes / 60).toFixed(1)
   const priorities = competencies.map((c) => ({ ...c, gap: gapFor(c) })).sort((a, b) => b.gap - a.gap).slice(0, 4)
   const journey = ['Assess competencies', 'Address priority gaps', 'Complete recommended training', 'Retake assessment', 'Review improvement']
   return <div className="page-stack">
@@ -44,7 +49,7 @@ export function Dashboard() {
       <StatCard icon={Target} label="Overall competency score" value="67%" detail={<><span className="trend-up"><ArrowUpRight size={14} />+4 points</span> since baseline</>} tone="blue" />
       <StatCard icon={Flag} label="Identified skill gaps" value="10" detail={<><span className="text-warning">3 high priority</span> · across 4 domains</>} tone="amber" />
       <StatCard icon={BookOpen} label="Courses completed" value="6" detail={<>2 courses in progress</>} tone="teal" />
-      <StatCard icon={Clock3} label="Learning hours" value="42.5" detail={<>This financial year</>} tone="violet" />
+      <StatCard icon={Clock3} label="Learning hours" value={totalLearningHours} detail={loggedMinutes > 0 ? <><span className="trend-up">+{loggedMinutes} min</span> logged in Focus Timer</> : <>This financial year</>} tone="violet" />
     </section>
     <section className="dashboard-grid dashboard-grid-main">
       <article className="panel competency-chart-panel">
@@ -72,6 +77,9 @@ export function Dashboard() {
       <div className="section-title-row"><div><div className="eyebrow">CURATED FOR YOUR DEVELOPMENT</div><h2>Recommended learning</h2><p>Learning resources aligned to your role and competency goals.</p></div><Link className="text-button" to="/courses">Browse catalogue <ArrowRight size={15} /></Link></div>
       <div className="course-grid dashboard-courses">{courses.slice(0, 3).map((course) => <CourseCard key={course.id} course={course} onView={() => navigate('/courses')} />)}</div>
     </section>
+    <StudyPlanner />
+    <FlashcardRevision />
+    <FocusTimer onMinutesChange={setLoggedMinutes} />
     <section className="dashboard-grid dashboard-grid-bottom">
       <article className="panel journey-panel"><div className="panel-heading"><div><h2>My learning journey</h2><p>A practical route from assessment to improvement</p></div><Badge tone="blue">Step 2 of 5</Badge></div>
         <div className="journey-list">{journey.map((step, i) => <div key={step} className={`journey-step ${i < 1 ? 'complete' : i === 1 ? 'current' : ''}`}><span className="journey-node">{i < 1 ? <Check size={13} /> : i + 1}</span><div><strong>{step}</strong><small>{i === 0 ? 'Completed 12 Aug 2025' : i === 1 ? 'In progress · 3 priority skills' : i === 2 ? '3 courses recommended' : 'Upcoming milestone'}</small></div>{i === 1 && <span className="journey-now">CURRENT</span>}</div>)}</div>
@@ -248,31 +256,30 @@ function ProfilePage({ type }) {
 }
 
 function AssistantPage() {
-  const [text, setText] = useState('')
+  const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
+  const [text, setText] = useState(() => searchParams.get('prompt') || '')
   const [messages, setMessages] = useState([])
-  const [error, setError] = useState('')
-  const prompts = ['Explain sampling methods with examples.', 'Help me understand data quality frameworks.', 'Create a study plan for Python and statistical analysis.', 'Explain safe handling of official data.']
+  const [typing, setTyping] = useState(false)
+  const prompts = ['What are my top skill gaps?', 'Help me plan for my exam', 'Explain Gauss’s Law (Physics 12)', 'Recommend courses for Python']
   const send = async (value) => {
     const question = value.trim()
-    if (!question) return
-    setMessages((items) => [...items, { role: 'user', text: question }]); setText('')
-    try {
-      const { assistantService } = await import('../services/assistantService')
-      const data = await assistantService.sendMessage(question)
-      if (!data?.reply) throw new Error('The assistant service returned no response.')
-      setMessages((items) => [...items, { role: 'assistant', text: data.reply }]); setError('')
-    } catch (e) {
-      setError(`${e.message} Your message has not received an AI-generated answer. Please try again when the assistant service is available.`)
-    }
+    if (!question || typing) return
+    setMessages((items) => [...items, { role: 'user', text: question }]); setText(''); setTyping(true)
+    const { askChatbot } = await import('../services/chatbotEngine')
+    const data = await askChatbot(question, { pathname: '/learning-assistant' })
+    setMessages((items) => [...items, { role: 'assistant', text: data.text, actions: data.actions || [] }])
+    setTyping(false)
   }
-  return <div className="page-stack"><PageHeader eyebrow="LEARNING SUPPORT" title="AI learning assistant" description="Ask questions about statistical concepts, methods and professional learning." /><section className="assistant-panel panel"><div className="assistant-header"><span className="assistant-avatar"><Sparkles size={20} /></span><div><b>SkillSet learning assistant</b><small>Backend connection required for AI-generated answers</small></div><Badge tone="warning">Service status: unconfirmed</Badge></div><div className="chat-body">{messages.length === 0 ? <div className="assistant-welcome"><span className="assistant-large-icon"><MessageSquareText size={25} /></span><h2>What would you like to learn?</h2><p>Choose a prompt or ask a question to get started. Responses require the configured assistant API.</p><div className="prompt-grid">{prompts.map((p) => <button key={p} onClick={() => send(p)}>{p}<ArrowRight size={14} /></button>)}</div></div> : messages.map((m, i) => <div className={`chat-message ${m.role}`} key={i}><span>{m.role === 'user' ? 'You' : 'Assistant'}</span><p>{m.text}</p></div>)}{error && <ErrorState text={error} />}</div><form className="chat-composer" onSubmit={(e) => { e.preventDefault(); send(text) }}><input value={text} onChange={(e) => setText(e.target.value)} placeholder="Ask a learning question..." aria-label="Message" /><button className="button button-primary" disabled={!text.trim()}><Send size={16} /> Send</button></form></section></div>
+  return <div className="page-stack"><PageHeader eyebrow="LEARNING SUPPORT" title="AI learning assistant" description="Ask questions about your skill gaps, exam study plan, Physics, Chemistry, Maths, Python, SQL, and statistics." /><section className="assistant-panel panel"><div className="assistant-header"><span className="assistant-avatar"><Sparkles size={20} /></span><div><b>SkillSet AI Copilot</b><small>Context-aware assistant · Live API with smart local fallback</small></div><Badge tone="teal">Online</Badge></div><div className="chat-body">{messages.length === 0 ? <div className="assistant-welcome"><span className="assistant-large-icon"><MessageSquareText size={25} /></span><h2>What would you like to learn?</h2><p>Choose a prompt or ask any question about your competencies, courses, or revision subjects.</p><div className="prompt-grid">{prompts.map((p) => <button key={p} onClick={() => send(p)}>{p}<ArrowRight size={14} /></button>)}</div></div> : messages.map((m, i) => <div className={`chat-message ${m.role}`} key={i}><span>{m.role === 'user' ? 'You' : 'SkillSet AI'}</span><p style={{ whiteSpace: 'pre-line' }}>{m.text}</p>{m.actions?.length > 0 && <div className="chatbot-action-chips" style={{ marginTop: 8 }}>{m.actions.map((a) => <button key={a.label} type="button" className="chatbot-action-chip" onClick={() => navigate(a.to)}>{a.label} <ArrowUpRight size={12} /></button>)}</div>}</div>)}{typing && <div className="chat-message assistant"><span>SkillSet AI</span><div className="chatbot-typing"><span /><span /><span /></div></div>}</div><form className="chat-composer" onSubmit={(e) => { e.preventDefault(); send(text) }}><input value={text} onChange={(e) => setText(e.target.value)} placeholder="Ask a learning question..." aria-label="Message" /><button className="button button-primary" disabled={!text.trim() || typing}><Send size={16} /> Send</button></form></section></div>
 }
 
 export function QuizStudio() {
+  const [searchParams] = useSearchParams()
   const fileInput = useRef(null)
   const [file, setFile] = useState(null)
-  const [topic, setTopic] = useState('')
-  const [count, setCount] = useState('5')
+  const [topic, setTopic] = useState(() => searchParams.get('topic') || '')
+  const [count, setCount] = useState(() => searchParams.get('count') || '5')
   const [difficulty, setDifficulty] = useState('Medium')
   const [questionType, setQuestionType] = useState('Multiple choice')
   const [language, setLanguage] = useState('English')
